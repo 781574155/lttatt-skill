@@ -34,7 +34,7 @@ declare module "axios" {
   }
 }
 
-const AUTHENTICATED_API_PATH = /^\/(?:api\/)?[^/]+\/(?:user|admin|get_login_info)(\/|$)/;
+const AUTHENTICATED_API_PATH = /^\/(?:api\/)?[^/]+\/(?:user|admin|teams|get_login_info)(\/|$)/;
 
 export function isResourceNotFound(response?: Pick<AxiosResponse<unknown>, "status" | "data">) {
   if (!response) return false;

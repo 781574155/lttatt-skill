@@ -49,6 +49,15 @@ public class OpenApiConfig {
   }
 
   @Bean
+  public GroupedOpenApi frontOpenApi() {
+    return GroupedOpenApi.builder()
+        .group("front")
+        .pathsToExclude("/internal", "/internal/**")
+        .addOpenApiCustomizer(openApiCustomizer())
+        .build();
+  }
+
+  @Bean
   public GroupedOpenApi internalOpenApi() {
     return GroupedOpenApi.builder()
         .group("internal")

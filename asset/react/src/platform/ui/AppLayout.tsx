@@ -37,28 +37,25 @@ export default function AppLayout({
   viewportClassName,
 }: Readonly<AppLayoutProps>) {
   const contentClassName = cn("relative flex min-h-dvh flex-col bg-background text-foreground", className);
-  const page = (
-    <>
-      <AppHeader {...header} />
-      {afterHeader}
-      {sidebar && sidebar.placement !== "docked" && (
-        <nav inert={sidebar.inert} aria-label={sidebar.label} className={SIDEBAR_CLASS}>
-          {sidebar.children}
-        </nav>
-      )}
-      {children}
-    </>
-  );
   const content = (
     <>
       {background}
+      <AppHeader {...header} />
+      {afterHeader}
       {sidebar?.placement === "docked" ? (
         <div className="flex flex-1">
           {sidebar.children}
-          <div className="min-w-0 flex-1">{page}</div>
+          <div className="min-w-0 flex-1">{children}</div>
         </div>
       ) : (
-        page
+        <>
+          {sidebar && (
+            <nav inert={sidebar.inert} aria-label={sidebar.label} className={SIDEBAR_CLASS}>
+              {sidebar.children}
+            </nav>
+          )}
+          {children}
+        </>
       )}
     </>
   );
