@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 type AppHeaderProps = {
   homeUrl?: string;
+  homeTabIndex?: number;
   logoSrc?: string;
   logoAlt?: string;
   homeContent?: ReactNode;
@@ -14,6 +15,7 @@ type AppHeaderProps = {
 
 export default function AppHeader({
   homeUrl,
+  homeTabIndex,
   logoSrc = "/nassa-logo.png",
   logoAlt = "Nassa 首页",
   homeContent,
@@ -32,6 +34,7 @@ export default function AppHeader({
         {homeUrl && (
           <Link
             to={homeUrl}
+            tabIndex={homeTabIndex}
             className="flex shrink-0 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {homeContent ?? (

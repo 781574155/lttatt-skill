@@ -4,24 +4,30 @@ import { z } from "zod";
 import { getMissingTokenPermissions } from "./permissions";
 import { TOKEN_EXPIRED_EVENT } from "./session";
 
-const AUTHORIZATION_ATTEMPT_KEY = "app-authorization-attempt";
 const AUTHORIZATION_RETRY_WINDOW_MS = 60_000;
 const callbackStateSchema = z.object({ returnTo: z.string(), requiredPermissions: z.array(z.string()).optional() });
 
-type OidcConfig = { authority: string; client_id: string; scope: string };
+export type OidcConfig = { authority: string; client_id: string; scope: string };
 
-function safeReturnTo(value: string) {
+type OidcClientOptions = {
+  metadataUrl?: string;
+  storageNamespace?: string;
+  userStorage?: Storage;
+  defaultReturnTo?: string;
+};
+
+function safeReturnTo(value: string, defaultReturnTo: string) {
   const { origin } = window.location;
-  if (!URL.canParse(value, origin)) return "/";
+  if (!URL.canParse(value, origin)) return defaultReturnTo;
   const url = new URL(value, origin);
-  if (url.origin !== origin || url.pathname === "/auth/callback" || url.pathname.startsWith("//")) return "/";
+  if (url.origin !== origin || url.pathname === "/auth/callback" || url.pathname.startsWith("//")) return defaultReturnTo;
   return url.pathname + url.search + url.hash;
 }
 
-export function readAuthorizationState(value: unknown) {
+export function readAuthorizationState(value: unknown, defaultReturnTo = "/") {
   const state = callbackStateSchema.safeParse(value);
   return {
-    returnTo: state.success ? safeReturnTo(state.data.returnTo) : "/",
+    returnTo: state.success ? safeReturnTo(state.data.returnTo, defaultReturnTo) : defaultReturnTo,
     requiredPermissions: state.success ? state.data.requiredPermissions : undefined,
   };
 }
@@ -30,7 +36,11 @@ export function isAuthorizedUser(user: User | null): user is User {
   return Boolean(user?.access_token && user.token_type.toLowerCase() === "bearer" && !user.expired && user.profile.sub);
 }
 
-export function createOidcClient(getConfig: () => OidcConfig | undefined) {
+export function createOidcClient(
+  getConfig: () => OidcConfig | undefined,
+  { metadataUrl, storageNamespace = "app", userStorage, defaultReturnTo = "/" }: OidcClientOptions = {},
+) {
+  const authorizationAttemptKey = storageNamespace + "-authorization-attempt";
   let manager: UserManager | undefined;
   let authorizationPromise: Promise<void> | undefined;
   let callbackRequest: { url: string; promise: Promise<string> } | undefined;
@@ -57,9 +67,12 @@ export function createOidcClient(getConfig: () => OidcConfig | undefined) {
       loadUserInfo: false,
       fetchRequestCredentials: "same-origin",
       requestTimeoutInSeconds: 30,
-      metadataUrl: new URL(".well-known/openid-configuration", backendUrl).href,
-      stateStore: new WebStorageStateStore({ store: window.sessionStorage, prefix: "app-oidc-state:" }),
-      userStore: new WebStorageStateStore({ store: window.localStorage, prefix: "app-oidc-user:" }),
+      metadataUrl: metadataUrl ?? new URL(".well-known/openid-configuration", backendUrl).href,
+      stateStore: new WebStorageStateStore({ store: window.sessionStorage, prefix: storageNamespace + "-oidc-state:" }),
+      userStore: new WebStorageStateStore({
+        store: userStorage ?? window.localStorage,
+        prefix: storageNamespace + "-oidc-user:",
+      }),
     });
     return manager;
   }
@@ -69,7 +82,7 @@ export function createOidcClient(getConfig: () => OidcConfig | undefined) {
   }
 
   async function resetAuthorization() {
-    sessionStorage.removeItem(AUTHORIZATION_ATTEMPT_KEY);
+    sessionStorage.removeItem(authorizationAttemptKey);
     authorizationPromise = undefined;
     await clearAuthorization();
   }
@@ -79,16 +92,16 @@ export function createOidcClient(getConfig: () => OidcConfig | undefined) {
     let redirected = false;
     const attempt: Promise<void> = (async () => {
       const oidcManager = getOidcManager();
-      const lastAttempt = Number(sessionStorage.getItem(AUTHORIZATION_ATTEMPT_KEY));
+      const lastAttempt = Number(sessionStorage.getItem(authorizationAttemptKey));
       if (!force && lastAttempt > 0 && Date.now() - lastAttempt < AUTHORIZATION_RETRY_WINDOW_MS) {
         throw new Error("自动授权未能恢复，请重新授权");
       }
-      sessionStorage.setItem(AUTHORIZATION_ATTEMPT_KEY, String(Date.now()));
+      sessionStorage.setItem(authorizationAttemptKey, String(Date.now()));
       await clearAuthorization();
       await oidcManager.clearStaleState();
       await oidcManager.signinRedirect({
         ...(permissions ? { scope: permissions.join(" ") } : {}),
-        state: { returnTo: safeReturnTo(returnTo), requiredPermissions: permissions },
+        state: { returnTo: safeReturnTo(returnTo, defaultReturnTo), requiredPermissions: permissions },
       });
       redirected = true;
     })().finally(() => {
@@ -111,7 +124,7 @@ export function createOidcClient(getConfig: () => OidcConfig | undefined) {
     // React StrictMode 会重复执行 Effect，授权码只能兑换一次。
     if (callbackRequest?.url === url) return callbackRequest.promise;
     const promise = completeSignin(url).then(async (user) => {
-      const { returnTo, requiredPermissions } = readAuthorizationState(user.state);
+      const { returnTo, requiredPermissions } = readAuthorizationState(user.state, defaultReturnTo);
       if (getMissingTokenPermissions(user.scope, requiredPermissions ?? []).length > 0) {
         await clearAuthorization();
         throw new Error("未获取到请求的访问权限，请重新授权");

@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { APP_HEADER_BUTTON_CLASS } from "./appHeaderStyles";
 
@@ -7,6 +8,7 @@ type HelpLinks = {
   communityUrl?: string;
   showCommunity?: boolean;
   onUnavailable: () => void;
+  tabIndex?: number;
 };
 
 type AppHeaderActionsProps = {
@@ -19,23 +21,43 @@ type AppHeaderActionsProps = {
 
 const HELP_BUTTON_CLASS = cn(APP_HEADER_BUTTON_CLASS, "h-8 px-3");
 
-function AppHeaderHelpLinks({ communityUrl, showCommunity = true, onUnavailable }: Readonly<HelpLinks>) {
+const tutorialConfig = z
+  .object({ navigation: z.object({ tutorial_url: z.url({ protocol: /^https?$/ }).optional() }).optional() })
+  .safeParse(window._config);
+const tutorialUrl = tutorialConfig.data?.navigation?.tutorial_url;
+
+type HelpButtonProps = Pick<HelpLinks, "tabIndex"> & {
+  url?: string;
+  onUnavailable?: () => void;
+  children: string;
+};
+
+function AppHeaderHelpButton({ url, onUnavailable, tabIndex, children }: Readonly<HelpButtonProps>) {
+  return (
+    <Button
+      variant="secondary"
+      className={HELP_BUTTON_CLASS}
+      render={url ? <a href={url} target="_blank" rel="noopener noreferrer" /> : undefined}
+      nativeButton={!url}
+      onClick={url ? undefined : onUnavailable}
+      tabIndex={tabIndex}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function AppHeaderHelpLinks({ help }: Readonly<{ help?: HelpLinks }>) {
   return (
     <div className="flex items-center gap-2">
-      {showCommunity && (
-        <Button
-          variant="secondary"
-          className={HELP_BUTTON_CLASS}
-          render={communityUrl ? <a href={communityUrl} target="_blank" rel="noopener noreferrer" /> : undefined}
-          nativeButton={!communityUrl}
-          onClick={communityUrl ? undefined : onUnavailable}
-        >
+      {help && help.showCommunity !== false && (
+        <AppHeaderHelpButton url={help.communityUrl} onUnavailable={help.onUnavailable} tabIndex={help.tabIndex}>
           社区
-        </Button>
+        </AppHeaderHelpButton>
       )}
-      <Button variant="secondary" className={HELP_BUTTON_CLASS} onClick={onUnavailable}>
+      <AppHeaderHelpButton url={tutorialUrl} onUnavailable={help?.onUnavailable} tabIndex={help?.tabIndex}>
         使用手册
-      </Button>
+      </AppHeaderHelpButton>
     </div>
   );
 }
@@ -49,7 +71,7 @@ export default function AppHeaderActions({
 }: Readonly<AppHeaderActionsProps>) {
   return (
     <div inert={inert} className="flex shrink-0 items-center gap-4">
-      {help && <AppHeaderHelpLinks {...help} />}
+      {(help || tutorialUrl) && <AppHeaderHelpLinks help={help} />}
       {notification}
       {credits}
       {accountMenu}

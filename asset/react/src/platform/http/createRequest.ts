@@ -16,6 +16,7 @@ interface OperationResult {
 
 interface CreateRequestOptions {
   baseURL?: string;
+  authenticatedPaths?: RegExp;
   additionalAuthenticatedPaths?: RegExp;
   getAccessToken: () => Promise<string | null>;
   invalidateAccessToken: (token: string | null) => Promise<void>;
@@ -74,6 +75,7 @@ function serializeQueryParams(values: unknown) {
 
 export function createRequest({
   baseURL,
+  authenticatedPaths = AUTHENTICATED_API_PATH,
   additionalAuthenticatedPaths,
   getAccessToken,
   invalidateAccessToken,
@@ -95,7 +97,7 @@ export function createRequest({
     const pathname = new URL(config.url || "/", origin).pathname;
     return (
       url.origin === apiOrigin &&
-      (AUTHENTICATED_API_PATH.test(pathname) || additionalAuthenticatedPaths?.test(pathname) === true)
+      (authenticatedPaths.test(pathname) || additionalAuthenticatedPaths?.test(pathname) === true)
     );
   }
 
