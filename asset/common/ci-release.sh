@@ -36,8 +36,8 @@ git clone "$DEPLOYMENT_REPO" deployment-repo
 
 cd deployment-repo
 
-sed -i "s|  tag:.*|  tag: \"${TAG_NAME}\"|" "apps/${PACKAGE_NAME}/values.yaml"
+sed -i "s|  tag:.*|  tag: \"${TAG_NAME}\"|" "envs/${PACKAGE_NAME}/values-prod.yaml"
 
-git add "apps/${PACKAGE_NAME}/values.yaml"
+git add "envs/${PACKAGE_NAME}/values-prod.yaml"
 git commit -m "chore: update ${PACKAGE_NAME} image tag to ${TAG_NAME}"
 git push
