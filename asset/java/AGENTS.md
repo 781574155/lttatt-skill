@@ -51,6 +51,7 @@
 - 当前用户通过 `@AuthenticationPrincipal MyUserDetails userDetails` 获取。
 - Controller 使用 `@Tag`，接口方法使用 `@Operation(summary = "...")`，说明保持简洁。
 - 请求体使用 `@Valid @RequestBody XxxReq`，路径和查询参数用 Spring MVC 标准注解。
+- 查询参数在 Java 中使用 camelCase，`@RequestParam` 省略 `name` 和 `value`。调用方和 OpenAPI 文档使用 snake_case，由 `WebConfig` 中的 `snakeCaseParameterAliasFilter` 为请求参数提供 camelCase 别名。
 - 资源归属校验必须在接口层完成；嵌套路由要校验子资源确实属于父资源，不要泄露其他用户资源是否存在。
 - 由 `GeneralOperationResultAdvice` 包装的响应直接返回业务结果。包装规则适用于符合条件的 HTTP 200 JSON 响应，跳过 `/internal/**`、文件响应和 OpenAPI 文档。
 - 对适用响应包装的 `void` 接口返回“操作成功”；查询不到资源时使用 `GeneralOperationResultException.resourceNotExist()`。

@@ -6,6 +6,7 @@ import com.lttatt.platform.common.gor.GeneralOperationResult;
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.core.jackson.ModelResolver;
+import io.swagger.v3.core.util.PrimitiveType;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -220,6 +221,7 @@ public class OpenApiConfig {
   public static ModelResolver modelResolver(
       ObjectMapperProvider objectMapperProvider, SpringDocConfigProperties springDocConfigProperties) {
     ModelResolver.enumsAsRef = true;
+    PrimitiveType.enableJava8Formats();
     var objectMapper = objectMapperProvider.jsonMapper().copy();
     objectMapper.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
     return new ModelResolver(objectMapper).openapi31(springDocConfigProperties.isOpenapi31());
