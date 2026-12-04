@@ -122,6 +122,9 @@
                     not { branch pattern: 'master.*', comparator: 'REGEXP' }
                     not { branch pattern: 'release.*', comparator: 'REGEXP' }
                     not { tag pattern: 'v\\d+\\.\\d+\\.\\d+', comparator: 'REGEXP' }
+                    expression {
+                        sh(script: "jq -r '.jenkins.sonaqube.skip == true' lttatt.json", returnStdout: true).trim() == 'false'
+                    }
                 }
             }
             steps {
