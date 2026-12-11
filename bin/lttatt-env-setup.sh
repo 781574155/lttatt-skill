@@ -105,11 +105,7 @@ git config --global credential.helper store
 mkdir -p ~/bin
 if [ "$env_type" = "gitbash" ]; then
   cat > ~/.bashrc << EOF
-export PATH="\$PATH:\$HOME/bin:$script_dir:/c/Program Files/GitHub CLI:/c/Program Files/Docker/Docker/resources/bin"
-
-if [ -f "\$HOME/.local/bin/env" ]; then
-  . "\$HOME/.local/bin/env"
-fi
+export PATH="\$PATH:$script_dir:/c/Program Files/GitHub CLI:/c/Program Files/Docker/Docker/resources/bin"
 EOF
 else
   # WSL/Linux ship a distro default ~/.bashrc, so only manage a marked block instead of overwriting it.
@@ -119,11 +115,7 @@ else
   sed -i "/^$bashrc_begin\$/,/^$bashrc_end\$/d" ~/.bashrc
   cat >> ~/.bashrc << EOF
 $bashrc_begin
-export PATH="\$PATH:\$HOME/bin:$script_dir"
-
-if [ -f "\$HOME/.local/bin/env" ]; then
-  . "\$HOME/.local/bin/env"
-fi
+export PATH="\$PATH:$script_dir"
 $bashrc_end
 EOF
 fi
