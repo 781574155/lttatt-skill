@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+EDIT=0
+
+usage() {
+  echo "用法：${0##*/} [--edit]"
+  echo
+  echo "  将当前仓库下，所有改动提交并推送到远程，默认提交信息为 p。"
+  echo "  --edit     交互式编辑提交信息"
+}
+
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --edit)
+      EDIT=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+COMMIT_MESSAGE="p"
+if [[ "$EDIT" -eq 1 ]]; then
+  read -rp "请输入提交信息[默认值：p]：" COMMIT_MESSAGE
+  COMMIT_MESSAGE="${COMMIT_MESSAGE:-p}"
+fi
+
+git add .
+git commit -m "$COMMIT_MESSAGE"
+git push origin
