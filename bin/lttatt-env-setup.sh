@@ -1,6 +1,49 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    env_type="gitbash"
+    ;;
+  Linux)
+    if [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; then
+      env_type="wsl"
+    else
+      env_type="linux"
+    fi
+    ;;
+  *)
+    echo "Unsupported environment: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+echo "Detected environment: $env_type"
+
+if [ "$env_type" = "wsl" ]; then
+  . /etc/os-release
+  if [ "${ID:-}" = "ubuntu" ]; then
+    nexus_apt="https://nexus.openai36.com"
+    sudo_cmd=""
+    if [ "$(id -u)" -ne 0 ]; then
+      sudo_cmd="sudo"
+    fi
+    # Keep a backup of the distro's default deb822 sources instead of deleting it.
+    if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+      $sudo_cmd mv /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.bak
+    fi
+    printf "deb %s/repository/apt-ubuntu/ %s%s main restricted universe multiverse\n" \
+      "$nexus_apt" "$VERSION_CODENAME" "" \
+      "$nexus_apt" "$VERSION_CODENAME" "-updates" \
+      "$nexus_apt" "$VERSION_CODENAME" "-security" \
+      | $sudo_cmd tee /etc/apt/sources.list > /dev/null
+    echo "Configured apt to use $nexus_apt ($VERSION_CODENAME)"
+  else
+    echo "Skipping apt mirror setup: unsupported distro '${ID:-unknown}'"
+  fi
+fi
+
 npmrc_auth_lines="$(mktemp)"
 trap 'rm -f "$npmrc_auth_lines"' EXIT
 if [ -f ~/.npmrc ]; then
@@ -18,18 +61,6 @@ set bell-style none
 set show-all-if-ambiguous on
 set completion-ignore-case on
 EOF
-
-mkdir -p ~/bin
-cat > ~/.bashrc << EOF
-export PATH="\$PATH:~/bin:~/Workspaces/VsCode/lttatt-skill/bin:/c/Program Files/GitHub CLI:/c/Program Files/Docker/Docker/resources/bin"
-
-if [ -f "~/.local/bin/env" ]; then
-  . "~/.local/bin/env"
-fi
-EOF
-
-# cat ~/.bashrc
-# export PATH="/c/Users/78157/bin:/mingw64/bin:/usr/local/bin:/usr/bin:/bin:/mingw64/bin:/usr/bin:/c/Users/78157/bin:/c/Program Files/Common Files/Oracle/Java/javapath:/c/windows/system32:/c/windows:/c/windows/System32/Wbem:/c/windows/System32/WindowsPowerShell/v1.0:/c/windows/System32/OpenSSH:/c/Program Files/dotnet:/cmd:/c/Program Files/Docker/Docker/resources/bin:/c/Program Files (x86)/NetSarang/Xshell 8:/c/Program Files (x86)/NetSarang/Xftp 8:/c/Program Files/PowerShell/7:/c/Program Files/GitHub CLI:/c/Users/78157/AppData/Local/nvm:/c/nvm4w/nodejs:/c/Users/78157/tools/apache-maven-3.9.14/bin:/c/ProgramData/chocolatey/bin:/c/Users/78157/AppData/Local/Programs/Python/Launcher:/c/Users/78157/.local/bin:/c/Users/78157/AppData/Local/Microsoft/WindowsApps:/c/Users/78157/AppData/Local/Microsoft/WinGet/Packages/GitHub.Copilot_Microsoft.Winget.Source_8wekyb3d8bbwe:/c/Users/78157/AppData/Local/nvm:/c/nvm4w/nodejs:/c/Program Files/hurl:/usr/bin/vendor_perl:/usr/bin/core_perl:~/bin:~/bin:~/Workspaces/VsCode/lttatt-skill/bin:/c/Program Files/GitHub CLI:/c/Program Files/Docker/Docker/resources/bin"
 
 mkdir -p ~/.m2
 cat > ~/.m2/settings.xml << EOF
@@ -65,11 +96,46 @@ git config --global filter.lfs.clean "git-lfs clean -- %f"
 git config --global filter.lfs.smudge "git-lfs smudge -- %f"
 git config --global gui.encoding utf-8
 git config --global core.autocrlf false
-git config --global core.longpaths true
+if [ "$env_type" = "gitbash" ]; then
+  git config --global core.longpaths true
+fi
 git config --global credential.helper store
 
-mkdir -p "$(cygpath -u "$APPDATA")/uv"
-cat > "$(cygpath -u "$APPDATA")/uv/uv.toml" <<'EOF'
+
+mkdir -p ~/bin
+if [ "$env_type" = "gitbash" ]; then
+  cat > ~/.bashrc << EOF
+export PATH="\$PATH:\$HOME/bin:$script_dir:/c/Program Files/GitHub CLI:/c/Program Files/Docker/Docker/resources/bin"
+
+if [ -f "\$HOME/.local/bin/env" ]; then
+  . "\$HOME/.local/bin/env"
+fi
+EOF
+else
+  # WSL/Linux ship a distro default ~/.bashrc, so only manage a marked block instead of overwriting it.
+  bashrc_begin="# >>> lttatt-env-setup >>>"
+  bashrc_end="# <<< lttatt-env-setup <<<"
+  touch ~/.bashrc
+  sed -i "/^$bashrc_begin\$/,/^$bashrc_end\$/d" ~/.bashrc
+  cat >> ~/.bashrc << EOF
+$bashrc_begin
+export PATH="\$PATH:\$HOME/bin:$script_dir"
+
+if [ -f "\$HOME/.local/bin/env" ]; then
+  . "\$HOME/.local/bin/env"
+fi
+$bashrc_end
+EOF
+fi
+
+
+if [ "$env_type" = "gitbash" ]; then
+  uv_config_dir="$(cygpath -u "$APPDATA")/uv"
+else
+  uv_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/uv"
+fi
+mkdir -p "$uv_config_dir"
+cat > "$uv_config_dir/uv.toml" <<'EOF'
 [[index]]
 name = "nexus"
 url = "https://nexus.openai36.com/repository/pypi-all/simple"
