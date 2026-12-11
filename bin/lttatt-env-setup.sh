@@ -101,8 +101,6 @@ if [ "$env_type" = "gitbash" ]; then
 fi
 git config --global credential.helper store
 
-
-mkdir -p ~/bin
 if [ "$env_type" = "gitbash" ]; then
   cat > ~/.bashrc << EOF
 export PATH="\$PATH:$script_dir:/c/Program Files/GitHub CLI:/c/Program Files/Docker/Docker/resources/bin"
@@ -119,7 +117,6 @@ export PATH="\$PATH:$script_dir"
 $bashrc_end
 EOF
 fi
-
 
 if [ "$env_type" = "gitbash" ]; then
   uv_config_dir="$(cygpath -u "$APPDATA")/uv"
